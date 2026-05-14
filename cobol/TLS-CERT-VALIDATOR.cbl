@@ -161,11 +161,11 @@
            .
        2000-VALIDATE-CERT-CHAIN.
            IF WS-CHAIN-LENGTH = 0
-               SET WS-CHAIN-IS-INVALID TO TRUE
+               PERFORM 2100-VALIDATE-SELF-SIGNED-CERT
                GO TO 2000-EXIT
            END-IF
            PERFORM VARYING WS-CHAIN-INDEX FROM 1 BY 1
-               UNTIL WS-CHAIN-INDEX > WS-CHAIN-LENGTH + 1
+               UNTIL WS-CHAIN-INDEX > WS-CHAIN-LENGTH
                MOVE WS-CHN-SERIAL(WS-CHAIN-INDEX)
                    TO CS-CERT-SERIAL
                READ CERT-STORE-FILE
@@ -192,6 +192,32 @@
            END-PERFORM
            .
        2000-EXIT.
+           EXIT.
+       2100-VALIDATE-SELF-SIGNED-CERT.
+           MOVE WS-CERT-SERIAL-NUM TO CS-CERT-SERIAL
+           READ CERT-STORE-FILE
+               INVALID KEY
+                   DISPLAY 'TLSVAL-E010: SELF-SIGNED CERT NOT TRUSTED '
+                       WS-CERT-SERIAL-NUM
+                   MOVE 'SELF-SIGNED CERT NOT TRUSTED'
+                       TO WS-VALIDATION-MSG
+                   SET WS-CHAIN-IS-INVALID TO TRUE
+                   GO TO 2100-EXIT
+           END-READ
+           IF CS-IS-TRUST-ANCHOR
+               AND CS-FINGERPRINT = WS-CERT-FINGERPRINT
+               SET WS-CHAIN-IS-VALID TO TRUE
+               DISPLAY 'TLSVAL-I010: TRUSTED SELF-SIGNED CERT '
+                   WS-CERT-SERIAL-NUM
+           ELSE
+               DISPLAY 'TLSVAL-E010: SELF-SIGNED CERT NOT TRUSTED '
+                   WS-CERT-SERIAL-NUM
+               MOVE 'SELF-SIGNED CERT NOT TRUSTED'
+                   TO WS-VALIDATION-MSG
+               SET WS-CHAIN-IS-INVALID TO TRUE
+           END-IF
+           .
+       2100-EXIT.
            EXIT.
        3000-CHECK-EXPIRY-DATE.
            MOVE WS-CERT-NOT-AFTER(1:2)  TO WS-EXP-YEAR-2D
